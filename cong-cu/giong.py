@@ -18,7 +18,7 @@ Khoa: SUPABASE_ANON_THENAIL (anon The Nail, goi edge function doc-giong) + SG_CO
 import argparse,datetime,hashlib,json,os,pathlib,re,shutil,sys,time,urllib.error,urllib.request
 ROOT=pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0,str(ROOT)); sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
 import giong_may   # DU PHONG giong may (VieNeu); chi goi khi bi tu choi vi han muc
-URL='https://qkpbokksubmqvinetdtv.supabase.co/functions/v1/doc-giong'
+URL='https://sangame-may-chu.thenail-nail.workers.dev/functions/v1/doc-giong'   # Worker chuyen tiep sang Supabase VA chep mp3 sang R2 (so credit nam o D1)
 # tran credit/ky tu THEO CAP (voice, model): Minh Dang + eleven_v3 do that 244 credit/554 ky tu ~ 0,44 => 1,0 la tran an toan. Cap KHONG co trong bang => TU CHOI
 # truoc khi giu credit (ElevenLabs co he so nhan credit cho mot so giong thu vien).
 GIA_TOI_DA={('e71pPu7iHH7VarkDhDNk','eleven_v3'):1.0}
@@ -44,7 +44,7 @@ def thang_vn(): return datetime.datetime.now(datetime.timezone(datetime.timedelt
 class Eleven:
     def __init__(self,anon,khoa=''): self.anon=anon; self.khoa=khoa
     def goi(self,body,timeout=180):
-        hd={'Authorization':'Bearer '+self.anon,'content-type':'application/json'}
+        hd={'Authorization':'Bearer '+self.anon,'content-type':'application/json','User-Agent':'sangame-giong/1'}   # Cloudflare chan ten mac dinh Python-urllib
         if self.khoa: hd['x-khoa']=self.khoa
         rq=urllib.request.Request(URL,data=json.dumps(body).encode(),headers=hd)
         with urllib.request.urlopen(rq,timeout=timeout) as r: return json.loads(r.read())
