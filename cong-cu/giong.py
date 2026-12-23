@@ -52,7 +52,7 @@ def lay_mp3(url,dich,lan=3,ngu=time.sleep):
     loi=None
     for i in range(lan):
         try:
-            with urllib.request.urlopen(url,timeout=120) as r: b=r.read()
+            with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'sangame-giong/1'}),timeout=120) as r: b=r.read()   # kho giong o Worker: Cloudflare chan ten mac dinh (403/1010)
             if len(b)<5000: raise ValueError(f'mp3 qua nho ({len(b)} byte)')
             pathlib.Path(dich).write_bytes(b); return len(b)
         except Exception as e:

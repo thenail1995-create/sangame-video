@@ -76,6 +76,17 @@ class Giong(unittest.TestCase):
     def mp3(self): return unittest.mock.patch.object(gi,'lay_mp3',lambda url,dich,lan=3,**kw:pathlib.Path(dich).write_bytes(b'x'*6000))
     def test_khoa_giong_el_py(self):
         import hashlib; l='xin chao'; self.assertEqual(gi.khoa_kho(l,'v','m',0.0,1.0),hashlib.sha256(json.dumps([l,'v','m',0.0,1.0]).encode()).hexdigest()[:20])
+    def test_lay_mp3_dat_ten_rieng_cho_cloudflare(self):
+        # Kho giong o Worker: Cloudflare tra 403 (1010) cho ten mac dinh Python-urllib
+        import http.server, threading
+        class May(http.server.BaseHTTPRequestHandler):
+            def do_GET(s):
+                ok='Python-urllib' not in s.headers.get('User-Agent',''); b=b'ID3'+b'x'*6000 if ok else b'error code: 1010'
+                s.send_response(200 if ok else 403); s.send_header('content-length',str(len(b))); s.end_headers(); s.wfile.write(b)
+            def log_message(s,*a): pass
+        m=http.server.HTTPServer(('127.0.0.1',0),May); threading.Thread(target=m.serve_forever,daemon=True).start()
+        try: self.assertEqual(gi.lay_mp3(f'http://127.0.0.1:{m.server_port}/tep/x.mp3',self.d/'t.mp3',lan=1),6003)
+        finally: m.shutdown(); m.server_close()
     def test_muoi_doi_khoa(self):
         a=gi.khoa_kho('x','v','m',0.0,1.0); self.assertNotEqual(a,gi.khoa_kho('x','v','m',0.0,1.0,'lan2')); self.assertEqual(a,gi.khoa_kho('x','v','m',0.0,1.0,''))
     def test_thanh_cong_ghi_so_va_kho(self):
