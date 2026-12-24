@@ -3,7 +3,7 @@ import os
 
 from . import chung, http
 
-URL = "https://qkpbokksubmqvinetdtv.supabase.co/functions/v1/sg-cong"
+URL = "https://sangame-may-chu.thenail-nail.workers.dev/functions/v1/sg-cong"
 
 
 class LoiCong(Exception):
@@ -24,7 +24,7 @@ class Cong:
         loi_cuoi = "?"
         for lan in range(so_lan):
             try:
-                r = http.gui("POST", self.url, headers={"x-sg-khoa": self.khoa}, json_body={"viec": viec, **tham_so},
+                r = http.gui("POST", self.url, headers={"x-sg-khoa": self.khoa, "User-Agent": "sangame-dang/1"}, json_body={"viec": viec, **tham_so},
                              timeout=30)
             except http.LoiMang as e:
                 loi_cuoi = str(e)
