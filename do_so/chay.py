@@ -530,7 +530,9 @@ RE_TT_LINK = re.compile(r"^https://(?:www\.)?tiktok\.com/@[^/?#]*/(?:video|photo
 
 def _id_tiktok(p):
     """id_bai = ma video/anh TikTok trong platformPostUrl; khong co link hop le -> _id cua Zernio.
-    26/12: noi lai TikTok thi Zernio doi _id cua MOI bai cu, chi ma trong link giu nguyen -> dung _id la so dut mach."""
+    26/12: noi lai TikTok thi Zernio doi _id cua MOI bai cu, chi ma trong link giu nguyen -> dung _id la so dut mach.
+    Doi cach lay ma o day thi phai nan so D1 theo cot link (sangame-may-chu: cong-cu/nan-so-do.py) TRUOC luot `that` dau tien, khong la mot
+    video hai id_bai, bao cao dem doi."""
     link = p.get("platformPostUrl")
     m = RE_TT_LINK.match(link) if isinstance(link, str) else None
     return m.group(1) if m else p.get("_id")

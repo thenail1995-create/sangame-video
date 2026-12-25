@@ -582,6 +582,23 @@ class NoiLaiTikTok(Chung):
                 self.assertEqual((ma, set(tt)), (0, {"7700000000000000001"}), self.log)
                 self.assertEqual(tt["7700000000000000001"]["link"], f"https://www.tiktok.com/@sangame.com.vn/{loai}/7700000000000000001")
 
+    def test_so_cu_nan_theo_cot_link_thi_moi_video_mot_id(self):
+        """So D1 truoc 26/12 giu _id Zernio cu: chua nan ma chay `that` la mot video hai id_bai, bao cao dem doi. Cong cu nan (sangame-may-chu:
+        cong-cu/nan-so-do.py) lay id moi tu COT LINK cua dong cu -> id_bai va link may ghi ra phai khop dung cach lay do."""
+        _, moi, _ = self.tt([bai_tt("zer-sau-" + loai, platformPostUrl=link_tt(ma, loai))
+                             for ma, loai in (("7700000000000000001", "video"), ("7700000000000000002", "photo"))])
+        cu = [{**d, "id_bai": "zer-truoc-" + i} for i, d in moi.items()]                   # dong may cu da ghi: cung link, id la _id cu
+        nan = [{**d, "id_bai": re.search(r"tiktok\.com/@[^/]+/(?:video|photo)/(\d{10,25})(?:[/?#]|$)", d["link"]).group(1)} for d in cu]
+        for ten, so_cu, so_bai in (("chua nan", cu, 4), ("da nan", nan, 2)):               # bao cao dem moi id_bai la mot bai
+            self.assertEqual(len({d["id_bai"] for d in so_cu + list(moi.values())}), so_bai, ten)
+
+    def test_bien_bo_qua_giu_tiktok_lai_khi_chua_kip_nan_so(self):
+        """Chua nan xong ma toi gio cron: bien repo SG_DO_SO_BO_QUA co TikTok thi luot `that` khong ghi dong TikTok nao, kenh khac van ghi."""
+        with mock.patch.dict(os.environ, {"SG_DO_SO_BO_QUA": "Instagram,TikTok"}):
+            ma, tt, theo_doi = self.tt([bai_tt("A1", platformPostUrl=link_tt("7700000000000000001"))])
+        self.assertEqual((ma, tt, theo_doi, self.ntfy), (0, {}, None, []), self.log)
+        self.assertIn("Facebook: 3 bai, 0 loi bai", self.log)
+
     def test_link_hong_thi_dung_id_zernio(self):
         goc = "https://www.tiktok.com/@sangame.com.vn"
         for link in (None, "", 5, {}, goc, goc + "/video/", goc + "/video/abc", goc + "/video/770000000", goc + "/video/7700000000000000001x",
