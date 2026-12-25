@@ -673,6 +673,37 @@ class NoiLaiTikTok(Chung):
                 ma, tt, _ = self.tt(bai, dong=[so_dang("tiktok", "Z1", "keo-thom")])
                 self.assertEqual((ma, {k: (v["luot_xem"], v["dang"]) for k, v in tt.items()}), (0, {"7700000000000000001": (xem, "keo-thom")}), self.log)
 
+    def luu(self, so_luu, *doc):
+        """Bai A1, A2... Zernio tra so luu lan luot la `so_luu`; moi lan hoi /analytics/samples nhan mot phan cua `doc` -> (so luu ghi xuong, bai da hoi)."""
+        hoi, doc = [], list(doc)
+        def samples(mt, url, kw):
+            self.assertEqual((kw["headers"], kw["params"]["limit"]), ({"Authorization": "Bearer " + ZK}, 100))
+            hoi.append(kw["params"]["postId"])
+            return doc.pop(0)
+        m = mang_day_du()
+        m.luat[:0] = [["GET", "/analytics/samples", samples], ["GET", "zernio.com/api/v1/analytics", P(body={"accounts": [TK_SG], "posts": [
+            bai_tt(f"A{i}", analytics={"views": 9, "saves": n}) for i, n in enumerate(so_luu, 1)]})]]
+        ma, cong = self.chay(m)
+        self.assertEqual(ma, 0, self.log)
+        self.assertIn(f"TikTok: {len(so_luu)} bai, 0 loi bai", self.log)         # khong doc duoc so luu cung khong mat bai, khong dung kenh
+        self.assertEqual(doc, [], "hoi thieu lan")
+        return [b["luu"] for b in cong.bai_da_ghi() if b["nen_tang"] == "TikTok"], hoi
+
+    def test_luu_ve_0_thi_lay_lan_doc_truoc(self):
+        def doc(*so_):
+            return P(body={"samples": [{"syncedAt": f"2026-10-{i + 1:02}T00:00:00.000Z", "saves": n, "views": 9} for i, n in enumerate(so_)]})
+        self.assertEqual(self.luu([0, 7, 0], doc(0, 900, 916, 911, 0), doc(0, 12, 0, 0, 0)), ([911, 7, 12], ["A1", "A3"]))
+        self.assertEqual(self.luu([0, 0], doc(0, 0, 0), doc()), ([0, 0], ["A1", "A2"]))                      # chua lan nao khac 0: 0 that
+        self.assertEqual(self.luu([0, 0], doc(5, None, "x", 0), doc(None)), ([5, 0], ["A1", "A2"]))
+        self.assertEqual(self.luu([None, 3]), ([None, 3], []))                                               # khong phai 0: khong hoi them
+
+    def test_khong_doc_duoc_luu_cu_thi_de_trong_va_som_thoi_hoi(self):
+        hong2 = ([None, None, None, 7], ["A1", "A2"])                                                         # hong 2 lan: bai sau khong hoi nua
+        for a, b in ((P(500), P(raw=b"<html>")), (http.LoiMang("het gio", False), P(body={})), (P(body={"samples": "x"}), P(body={"samples": None}))):
+            self.assertEqual(self.luu([0, 0, 0, 7], a, b), hong2)
+        self.assertEqual(self.luu([0, 0, 0, 7], P(429)), ([None, None, None, 7], ["A1"]))                     # het han muc: thoi ngay
+        self.assertEqual(self.luu([0, 0, 0], P(500), P(body={"samples": [{"saves": 4}]}), P(body={"samples": [{"saves": 5}]})), ([None, 4, 5], ["A1", "A2", "A3"]))
+
     def test_bai_thieu_id_khong_dung_chung_nhan_khuon(self):
         def bai(i, gio, **kw):
             return {**bai_tt(None, platformPostUrl=link_tt(f"770000000000000000{i}"), publishedAt=gio), **kw}

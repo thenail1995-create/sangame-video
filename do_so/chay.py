@@ -557,6 +557,30 @@ def _so_moi(p):
     return xem is not None, str(an.get("lastUpdated") or ""), xem or 0
 
 
+def _luu_tiktok(p, h, hong):
+    """So luu (saves). 26/12: tu khi noi lai TikTok 01/12, Zernio hay tra saves = 0 o mot lan doc roi lan sau lai dung (148 bai, 5.464 lan doc:
+    174 dot, co bai 911 luu thanh 0). Goi du lieu khong co dau hieu nao de biet 0 that hay 0 gia -> doc lai cac lan truoc, lay so khac 0 gan nhat.
+    Khong doc duoc -> None (chua biet), khong ghi 0. hong = cac lan hoi hong trong luot nay: het han muc hoac hong 2 lan thi thoi hoi, vi moi lan cho
+    toi 60 giay ma ca luot do chi co 12 phut."""
+    an = p.get("analytics") if isinstance(p.get("analytics"), dict) else {}
+    if an.get("saves") != 0:
+        return an.get("saves")
+    if len(hong) >= 2:
+        return None
+    chung.ngu(0.2)                              # Zernio cho 60 luot moi 10 giay
+    try:
+        ok, j, mo_ta = _lay(f"{ZER}/analytics/samples", headers=h, params={"postId": p.get("_id"), "limit": 100})      # 100 lan MOI NHAT, cu truoc
+    except LoiGioiHan as e:
+        ok, j, mo_ta = False, {}, str(e)
+        hong.append(mo_ta)
+    ds = j.get("samples") if ok else None
+    if not isinstance(ds, list):
+        hong.append(mo_ta or "khong co samples")
+        chung.log_loi(f"  TikTok: khong doc duoc so luu cu ({hong[-1]}), de trong")
+        return None
+    return next((n for n in (_so(x.get("saves"), True) for x in reversed(ds) if isinstance(x, dict)) if n), 0)
+
+
 def do_tiktok(ctx, kq):
     khoa = os.environ.get("ZERNIO_KHOA", "").strip()
     if not khoa:
@@ -628,13 +652,14 @@ def do_tiktok(ctx, kq):
         if lech <= 5400 and pid not in khop and i not in dung:
             khop[pid] = cho[i]
             dung.add(i)
+    hong = []
     for gio, p in zp:
-        _co_lap(kq, _tt_bai, kq, gio, p, khop)
+        _co_lap(kq, _tt_bai, kq, gio, p, khop, h, hong)
     ds.sort(key=lambda a: (_so(a.get("followersCount")) is not None, str(a.get("followersLastUpdated") or "")))    # hai tai khoan cung ten: ban moi
     _theo_doi(kq, "TikTok", True, ds[-1].get("followersCount"))
 
 
-def _tt_bai(kq, gio, p, khop):
+def _tt_bai(kq, gio, p, khop, h, hong):
     r = khop.get(id(p)) or {}
     an = p.get("analytics") if isinstance(p.get("analytics"), dict) else {}
     au = an.get("audienceTypes") if isinstance(an.get("audienceTypes"), dict) else {}
@@ -644,7 +669,7 @@ def _tt_bai(kq, gio, p, khop):
     kq.them(_dong("TikTok", _id_tiktok(p), gio, r.get("dang"), _so(an.get("videoDurationSeconds")), False,
                   link.split("?")[0] if isinstance(link, str) else None, _dong1(p.get("content")),
                   luot_xem=an.get("views"), thich=an.get("likes"), binh_luan=an.get("comments"), chia_se=an.get("shares"),
-                  luu=an.get("saves"), theo_doi_moi=an.get("follows"), do_dai_giay=an.get("videoDurationSeconds"),
+                  luu=_luu_tiktok(p, h, hong), theo_doi_moi=an.get("follows"), do_dai_giay=an.get("videoDurationSeconds"),
                   nguoi_la_pct=round(100 * nl, 1) if nl is not None else None,
                   con_giay_3_pct=con_giay_3(an.get("retentionCurve")),
                   xem_het_pct=round(100 * hoan_tat, 1) if hoan_tat is not None and an.get("views") else None))
