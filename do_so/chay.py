@@ -291,8 +291,16 @@ def _theo_doi(kq, ten, ok, gia_tri, mo_ta=""):
     kq.kenh.append({"nen_tang": ten, "nguoi_theo_doi": n})
 
 
+def _gio_fb(v):
+    """Gio CONG KHAI cua video. 26/12: created_time la gio TAI LEN nen Reel hen gio bi ghi ngay cu (lech toi 209 gio);
+    gio that o status.publishing_phase.publish_time, thieu hoac sai kieu moi lui ve created_time."""
+    st = v.get("status")
+    pp = st.get("publishing_phase") if isinstance(st, dict) else None
+    return (tg(pp.get("publish_time")) if isinstance(pp, dict) else None) or tg(v.get("created_time"))
+
+
 def _fb_bai(ctx, kq, v, pt):
-    gio = tg(v.get("created_time"))
+    gio = _gio_fb(v)
     if v.get("published") is False or (gio is not None and gio < ctx.bat_dau):
         return
     vid = str(v.get("id") or "")
@@ -326,7 +334,7 @@ def _fb_bai(ctx, kq, v, pt):
 def do_facebook(ctx, kq):
     t = ctx.token("fb")
     page, pt = t["page_id"], t["page_token"]
-    fields = ("id,description,created_time,length,permalink_url,published,"
+    fields = ("id,description,created_time,length,permalink_url,published,status,"
               "likes.summary(true).limit(0),comments.summary(true).limit(0)")
     for v in _phan_trang(f"{G}/{page}/videos", {"fields": fields, "limit": 100, "access_token": pt}, GOC_FB):
         _co_lap(kq, _fb_bai, ctx, kq, v, pt)
@@ -517,6 +525,17 @@ def _id_tai_khoan(p):
     return ids
 
 
+RE_TT_LINK = re.compile(r"^https://(?:www\.)?tiktok\.com/@[^/?#]*/(?:video|photo)/(\d{10,25})(?:[/?#]|$)")
+
+
+def _id_tiktok(p):
+    """id_bai = ma video/anh TikTok trong platformPostUrl; khong co link hop le -> _id cua Zernio.
+    26/12: noi lai TikTok thi Zernio doi _id cua MOI bai cu, chi ma trong link giu nguyen -> dung _id la so dut mach."""
+    link = p.get("platformPostUrl")
+    m = RE_TT_LINK.match(link) if isinstance(link, str) else None
+    return m.group(1) if m else p.get("_id")
+
+
 def do_tiktok(ctx, kq):
     khoa = os.environ.get("ZERNIO_KHOA", "").strip()
     if not khoa:
@@ -536,16 +555,24 @@ def do_tiktok(ctx, kq):
             pg = (j.get("pagination") or {}).get("pages")
             pages = pg if isinstance(pg, int) and pg > 0 else 1
         trang += 1
-    acc = os.environ.get("ZERNIO_TIKTOK_ACC", "").strip() or zernio.ACC_MAC_DINH
-    dich = {acc}
+    # 26/12: tim kenh theo TEN, khong theo ma viet cung: noi lai TikTok (01/12) la Zernio cap ma moi, do ra 0 bai. Env co dat thi van thang.
+    acc = os.environ.get("ZERNIO_TIKTOK_ACC", "").strip()
+    tk = [a for a in accounts if a.get("platform") == "tiktok"]
+    ds = [a for a in tk if (a.get("_id") == acc if acc else a.get("username") == zernio.USERNAME)]
+    if not ds:
+        raise LoiKenh(f"khong thay kenh TikTok {'theo env ZERNIO_TIKTOK_ACC' if acc else zernio.USERNAME}"
+                      f" (khoa Zernio co {len(tk)} tai khoan TikTok)")
+    dich = {a.get("_id") for a in ds}
     zp = []
     for p in posts:
         gio = tg(p.get("publishedAt"))
         thuoc = _id_tai_khoan(p)
-        # Bai KHONG ghi tai khoan van nhan: endpoint analytics theo khoa, hien chi co 1 tai khoan TikTok.
         if thuoc and not (thuoc & dich):        # co ghi tai khoan va khong phai tai khoan dich -> bo
             continue
         if p.get("status") == "published" and gio is not None and gio >= ctx.bat_dau:
+            if not thuoc and len(tk) > 1:       # 26/12: khoa co them kenh cua tiem nail -> bai khong ghi tai khoan la khong ro cua ai
+                kq.loi_bai += 1
+                continue
             zp.append((gio, p))
     # ghep khuon: luot 1 trung id (latePostId hoac _id), luot 2 bai hop thu theo gio gan nhat <= 90 phut, moi dong so mot lan
     cho = [r for r in ctx.so if r.get("kenh") == "tiktok"]
@@ -556,6 +583,13 @@ def do_tiktok(ctx, kq):
                 khop[p.get("_id")] = r
                 cho.remove(r)
                 break
+    # 26/12: id_bai lay tu link nen hai ban ghi Zernio cung mot video la trung id -> giu MOT, uu tien ban da khop so (khoi mat nhan khuon)
+    mot = {}
+    for gio, p in zp:
+        k = _id_tiktok(p) or id(p)              # khong co id nao: de nguyen tung ban, _dong dem loi_bai
+        if k not in mot or p.get("_id") in khop:
+            mot[k] = (gio, p)
+    zp = list(mot.values())
     cap = []
     for gio, p in zp:
         if p.get("_id") in khop:
@@ -571,8 +605,7 @@ def do_tiktok(ctx, kq):
             dung.add(i)
     for gio, p in zp:
         _co_lap(kq, _tt_bai, kq, gio, p, khop)
-    ds = [a for a in accounts if a.get("_id") in dich]
-    _theo_doi(kq, "TikTok", bool(ds), ds[0].get("followersCount") if ds else None, "khong thay tai khoan dich")
+    _theo_doi(kq, "TikTok", True, ds[0].get("followersCount"))
 
 
 def _tt_bai(kq, gio, p, khop):
@@ -582,7 +615,7 @@ def _tt_bai(kq, gio, p, khop):
     hoan_tat = _so(an.get("completionRate"))
     nl = _so(au.get("nonFollower"))
     link = p.get("platformPostUrl")
-    kq.them(_dong("TikTok", p.get("_id"), gio, r.get("dang"), _so(an.get("videoDurationSeconds")), False,
+    kq.them(_dong("TikTok", _id_tiktok(p), gio, r.get("dang"), _so(an.get("videoDurationSeconds")), False,
                   link.split("?")[0] if isinstance(link, str) else None, _dong1(p.get("content")),
                   luot_xem=an.get("views"), thich=an.get("likes"), binh_luan=an.get("comments"), chia_se=an.get("shares"),
                   luu=an.get("saves"), theo_doi_moi=an.get("follows"), do_dai_giay=an.get("videoDurationSeconds"),

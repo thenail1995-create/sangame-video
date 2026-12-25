@@ -22,6 +22,9 @@ YT_ACC = "ya29.YTACCESSGIA1234567890"
 MOI = "2026-10-14T00:30:00+0000"      # 07:30 VN 14/10
 MOI2 = "2026-10-14T05:00:00+0000"
 CU = "2026-10-05T00:00:00+0000"       # truoc cua so
+# Zernio (26/12): khoa co HAI kenh TikTok. Ma tai khoan o day la ma gia, KHAC ma viet cung cua may dang: noi lai kenh la doi ma.
+TK_SG = {"_id": "tk-sg-moi", "platform": "tiktok", "username": "sangame.com.vn", "followersCount": 99}
+TK_NAIL = {"_id": "tk-nail", "platform": "tiktok", "username": "thenail_q10", "followersCount": 1}
 
 
 class CongDo:
@@ -131,6 +134,7 @@ def mang_day_du():
     # --- TikTok (Zernio) ---
     def pz(pid, gio, **kw):
         return {"_id": pid, "status": "published", "publishedAt": gio, "platformPostUrl": f"https://www.tiktok.com/@s/video/{pid}?lang=vi",
+                "platforms": [{"platform": "tiktok", "accountId": TK_SG["_id"]}],
                 "content": f"TT {pid}\nhai", "analytics": {"views": 1000, "likes": 50, "comments": 5, "shares": 4, "saves": 6, "follows": 2,
                                                           "videoDurationSeconds": 30, "completionRate": 0.456, "audienceTypes": {"nonFollower": 0.9},
                                                           "retentionCurve": {"0": 1, "1": 0.78, "2": 0.32, "3": 0.22, "4": 0.17}}, **kw}
@@ -140,9 +144,8 @@ def mang_day_du():
                   pz("ZP6", "2026-10-14T05:00:00Z"),           # cung gan ZH nhung ZH da bi ZP2 lay
                   pz("ZP3", "2026-10-14T20:00:00Z"),           # ngoai so
                   pz("ZPCU", CU), dict(pz("ZPLICH", MOI), status="scheduled")],
-        "accounts": [{"_id": "khac", "platform": "tiktok", "followersCount": 1}, {"_id": g_acc, "platform": "tiktok", "followersCount": 99}],
+        "accounts": [TK_NAIL, TK_SG],
         "pagination": {"page": 1, "limit": 100, "total": 6, "pages": 1}}) if kw["params"]["page"] == 1 else AssertionError("khong co trang 2"))
-    g_acc = chay.zernio.ACC_MAC_DINH
     return m
 
 
@@ -326,13 +329,13 @@ class Loi(Chung):
         m = mang_day_du()
         def z(mt, url, kw):
             return P(body={"posts": [
-                {"_id": "OK1", "status": "published", "publishedAt": MOI, "accountId": chay.zernio.ACC_MAC_DINH,
+                {"_id": "OK1", "status": "published", "publishedAt": MOI, "accountId": TK_SG["_id"],
                  "analytics": {"views": 5}},                      # thieu completionRate/audienceTypes -> null, khong loi
-                {"_id": "OK2", "status": "published", "publishedAt": MOI, "platforms": [{"platform": "tiktok", "accountId": chay.zernio.ACC_MAC_DINH}]},
+                {"_id": "OK2", "status": "published", "publishedAt": MOI, "platforms": [{"platform": "tiktok", "accountId": TK_SG["_id"]}]},
                 {"_id": "KHAC", "status": "published", "publishedAt": MOI, "accountId": "tai-khoan-khac", "analytics": {"views": 9}},
                 {"_id": "KHAC2", "status": "published", "publishedAt": MOI, "platforms": [{"accountId": "tai-khoan-khac"}]}],
-                "accounts": [{"_id": "tai-khoan-khac", "platform": "tiktok", "followersCount": 7},
-                             {"_id": chay.zernio.ACC_MAC_DINH, "followersCount": 42}]})
+                "accounts": [{"_id": "tai-khoan-khac", "platform": "tiktok", "username": "kenh-khac", "followersCount": 7},
+                             {**TK_SG, "followersCount": 42}]})
         m.luat.insert(0, ["GET", "zernio.com/api/v1/analytics", z])
         ma, cong = self.chay(m)
         self.assertEqual(ma, 0, self.log)
@@ -480,7 +483,7 @@ class Review(Chung):
             m = mang_day_du()
             m.luat.insert(0, ["GET", "zernio.com/api/v1/analytics", P(body={
                 "posts": [{"_id": "B1", "status": "published", "publishedAt": gio_post.isoformat(), "analytics": {"views": 1}}],
-                "accounts": [{"_id": chay.zernio.ACC_MAC_DINH, "followersCount": 3}]})])
+                "accounts": [TK_SG]})])
             cong = CongDo([so_dang("tiktok", "ZH", "top5", gio=gio_so)])
             _, cong = self.chay(m, cong)
             tt = [b for b in cong.bai_da_ghi() if b["nen_tang"] == "TikTok"]
@@ -489,13 +492,12 @@ class Review(Chung):
     def test_tiktok_chi_nhan_tai_khoan_dich_khi_env_doi(self):
         m = mang_day_du()
         m.luat.insert(0, ["GET", "zernio.com/api/v1/analytics", P(body={
-            "posts": [{"_id": "B1", "status": "published", "publishedAt": MOI, "accountId": chay.zernio.ACC_MAC_DINH, "analytics": {"views": 1}},
-                      {"_id": "B2", "status": "published", "publishedAt": MOI, "accountId": "TK-MOI", "analytics": {"views": 1}},
-                      {"_id": "B3", "status": "published", "publishedAt": MOI, "analytics": {"views": 1}}],     # khong ghi tai khoan: nhan
-            "accounts": [{"_id": chay.zernio.ACC_MAC_DINH, "followersCount": 1}, {"_id": "TK-MOI", "followersCount": 8}]})])
+            "posts": [{"_id": "B1", "status": "published", "publishedAt": MOI, "accountId": TK_SG["_id"], "analytics": {"views": 1}},
+                      {"_id": "B2", "status": "published", "publishedAt": MOI, "accountId": "TK-MOI", "analytics": {"views": 1}}],
+            "accounts": [TK_SG, {"_id": "TK-MOI", "platform": "tiktok", "username": "kenh-khac", "followersCount": 8}]})])
         with mock.patch.dict(os.environ, {"ZERNIO_TIKTOK_ACC": "TK-MOI"}):
             _, cong = self.chay(m)
-        self.assertEqual({b["id_bai"] for b in cong.bai_da_ghi() if b["nen_tang"] == "TikTok"}, {"B2", "B3"})
+        self.assertEqual({b["id_bai"] for b in cong.bai_da_ghi() if b["nen_tang"] == "TikTok"}, {"B2"})      # env thang ten kenh
         self.assertEqual({k["nen_tang"]: k["nguoi_theo_doi"] for k in cong.ghi[0]["kenh"]}["TikTok"], 8)
 
     def test_co_da_bao_chi_khi_ntfy_thanh_cong(self):
@@ -509,6 +511,136 @@ class Review(Chung):
                 self.chay(mang_day_du())
             self.assertEqual(os.path.exists(f), co_file, tra)
             os.environ["ZERNIO_KHOA"] = ZK
+
+
+def bai_tt(pid, tk=TK_SG, **kw):
+    """Ban ghi analytics cua Zernio, hinh dang that (26/12): ma tai khoan nam trong platforms[0]. tk=None: khong ghi tai khoan."""
+    return {"_id": pid, "status": "published", "publishedAt": MOI, "analytics": {"views": 1},
+            "platforms": [{"platform": "tiktok", "accountId": tk["_id"]}] if tk else [], **kw}
+
+
+def link_tt(ma, loai="video"):
+    """Link that kem ?utm_source la mot day so KHAC ma video."""
+    return f"https://www.tiktok.com/@sangame.com.vn/{loai}/{ma}?utm_campaign=tt4d_open_api&utm_source=7500000000000000009"
+
+
+class NoiLaiTikTok(Chung):
+    """26/12: noi lai TikTok la Zernio doi ma tai khoan va _id cua moi bai cu; khoa co them kenh TikTok cua tiem nail."""
+
+    def tt(self, posts, accounts=(TK_NAIL, TK_SG), dong=()):
+        """Mot luot do, Zernio tra dung posts + accounts nay -> (ma thoat, {id_bai: dong TikTok}, nguoi theo doi TikTok)."""
+        m = mang_day_du()
+        m.luat.insert(0, ["GET", "zernio.com/api/v1/analytics", P(body={"posts": posts, "accounts": list(accounts)})])
+        ma, cong = self.chay(m, CongDo(list(dong)))
+        kenh = {k["nen_tang"]: k["nguoi_theo_doi"] for k in cong.ghi[0]["kenh"]}
+        return ma, {b["id_bai"]: b for b in cong.bai_da_ghi() if b["nen_tang"] == "TikTok"}, kenh.get("TikTok")
+
+    def test_ma_tai_khoan_doi_van_tim_ra_kenh_theo_ten(self):
+        for ma_tk in ("tk-noi-lan-1", "tk-noi-lan-2"):
+            tk = {**TK_SG, "_id": ma_tk}
+            ma, tt, theo_doi = self.tt([bai_tt("A1", tk)], [TK_NAIL, tk])
+            self.assertEqual((ma, set(tt), theo_doi), (0, {"A1"}, 99), self.log)
+
+    def test_bai_kenh_tiem_nail_khong_nhan_khong_dem_loi(self):
+        ma, tt, theo_doi = self.tt([bai_tt("N1", TK_NAIL), bai_tt("A1"), bai_tt("N2", TK_NAIL)])
+        self.assertEqual((ma, set(tt), theo_doi), (0, {"A1"}, 99), self.log)
+        self.assertIn("TikTok: 1 bai, 0 loi bai", self.log)
+
+    def test_bai_khong_ghi_tai_khoan_chi_nhan_khi_khoa_co_mot_kenh_tiktok(self):
+        bai = [bai_tt(f"A{i}") for i in range(4)] + [bai_tt("KR", None)]
+        ig = {**TK_NAIL, "platform": "instagram"}                      # khong phai TikTok: khong tinh la kenh thu hai
+        for accounts in ([TK_SG], [TK_SG, ig]):
+            ma, tt, _ = self.tt(bai, accounts)
+            self.assertEqual((ma, set(tt)), (0, {"A0", "A1", "A2", "A3", "KR"}), self.log)
+            self.assertIn("TikTok: 5 bai, 0 loi bai", self.log)
+        ma, tt, _ = self.tt(bai, [TK_SG, TK_NAIL])                     # hai kenh: khong ro cua ai -> loi bai, khong nhan nham
+        self.assertEqual((ma, set(tt)), (0, {"A0", "A1", "A2", "A3"}), self.log)
+        self.assertIn("TikTok: 4 bai, 1 loi bai", self.log)
+        _, tt, _ = self.tt([bai_tt("A1"), bai_tt("KR1", None, publishedAt=CU), bai_tt("KR2", None, status="scheduled")])
+        self.assertEqual(set(tt), {"A1"})
+        self.assertIn("TikTok: 1 bai, 0 loi bai", self.log)            # ngoai cua so / chua dang: khong phai loi
+
+    def test_khong_thay_kenh_la_loi_kenh_noi_ro_ten(self):
+        ig = {**TK_SG, "platform": "instagram"}                        # dung ten nhung khac nen tang
+        for accounts, n in (([TK_NAIL], 1), ([TK_NAIL, ig], 1), ([], 0)):
+            ma, tt, theo_doi = self.tt([bai_tt("N1", TK_NAIL), bai_tt("KR", None)], accounts)
+            self.assertEqual((ma, tt, theo_doi), (1, {}, None), self.log)     # bai KR khong duoc nhan nham thanh bai Sang Game
+            self.assertIn(f"LOI KENH: LoiKenh: khong thay kenh TikTok sangame.com.vn (khoa Zernio co {n} tai khoan TikTok)", self.log)
+            self.assertNotIn(ZK, self.log + str(self.ntfy))
+
+    def test_env_chi_tai_khoan_khong_co_thi_loi_kenh_khong_lui_ve_ten(self):
+        with mock.patch.dict(os.environ, {"ZERNIO_TIKTOK_ACC": "tk-da-xoa"}):
+            ma, tt, theo_doi = self.tt([bai_tt("A1")])
+        self.assertEqual((ma, tt, theo_doi), (1, {}, None), self.log)
+        self.assertIn("khong thay kenh TikTok theo env ZERNIO_TIKTOK_ACC", self.log)
+        self.assertNotIn("tk-da-xoa", self.log + str(self.ntfy))
+
+    def test_id_bai_la_ma_video_hoac_anh_trong_link(self):
+        for loai in ("video", "photo"):
+            for pid in ("zer-truoc-noi-lai", "zer-sau-noi-lai"):       # Zernio doi _id: id_bai van y nguyen
+                ma, tt, _ = self.tt([bai_tt(pid, platformPostUrl=link_tt("7700000000000000001", loai))])
+                self.assertEqual((ma, set(tt)), (0, {"7700000000000000001"}), self.log)
+                self.assertEqual(tt["7700000000000000001"]["link"], f"https://www.tiktok.com/@sangame.com.vn/{loai}/7700000000000000001")
+
+    def test_link_hong_thi_dung_id_zernio(self):
+        goc = "https://www.tiktok.com/@sangame.com.vn"
+        for link in (None, "", 5, {}, goc, goc + "/video/", goc + "/video/abc", goc + "/video/770000000", goc + "/video/7700000000000000001x",
+                     goc + "/live/7700000000000000001", "https://vt.tiktok.com/ZSabc123/", "http://www.tiktok.com/@a/video/7700000000000000001",
+                     "https://web-khac.vn/@a/video/7700000000000000001", "https://web-khac.vn/?u=" + goc + "/video/7700000000000000001"):
+            ma, tt, _ = self.tt([bai_tt("zer1", platformPostUrl=link)])
+            self.assertEqual((ma, set(tt)), (0, {"zer1"}), link)
+
+    def test_hai_ban_ghi_cung_mot_video_ghi_mot_dong_giu_nhan_khuon(self):
+        a = bai_tt("za", latePostId="Z1", platformPostUrl=link_tt("7700000000000000001"))
+        b = bai_tt("zb", platformPostUrl=link_tt("7700000000000000001"))                    # cung video, khong khop so
+        c = bai_tt("zc", platformPostUrl=link_tt("7700000000000000002"), publishedAt="2026-10-14T01:50:00Z")
+        dong = [so_dang("tiktok", "Z1", "keo-thom"), so_dang("tiktok", "ZH", "top5", gio="2026-10-14T00:40:00+00:00")]
+        for bai in ([a, b, c], [b, a, c], [c, b, a]):
+            ma, tt, _ = self.tt(bai, dong=dong)
+            self.assertEqual({k: v["dang"] for k, v in tt.items()},                         # zb khong de nhan cua za, khong giu mat dong ZH cua zc
+                             {"7700000000000000001": "keo-thom", "7700000000000000002": "top5"})
+            self.assertEqual(ma, 0, self.log)
+            self.assertIn("TikTok: 2 bai, 0 loi bai", self.log)
+        self.tt([{**a, "_id": None, "platformPostUrl": None}, {**b, "_id": None, "platformPostUrl": None}])
+        self.assertIn("TikTok: 0 bai, 2 loi bai", self.log)            # khong co id nao: khong gop, dem du tung bai
+
+
+class GioCongKhaiFacebook(Chung):
+    """26/12: created_time la gio TAI LEN; gio cong khai o status.publishing_phase.publish_time."""
+
+    def fb(self, *video):
+        """Mot luot do, /videos tra dung cac video nay (`status` chi co khi `fields` xin, nhu Graph that) -> {id_bai: dong Facebook}."""
+        def videos(mt, url, kw):
+            xin = kw["params"]["fields"].split(",")
+            return P(body={"data": [{k: x for k, x in v.items() if k != "status" or "status" in xin} for v in video]})
+        m = mang_day_du()
+        m.luat[:0] = [["GET", "/PAGE1/videos", videos], ["GET", "/video_insights", P(body={"data": chi_so(fb_reels_total_plays=10)})]]
+        _, cong = self.chay(m)
+        return {b["id_bai"]: b for b in cong.bai_da_ghi() if b["nen_tang"] == "Facebook"}
+
+    def reel(self, vid, tai_len, cong_khai):
+        return {"id": vid, "created_time": tai_len, "length": 30, "published": True, "status": {"video_status": "ready", "publishing_phase": {
+            "status": "complete", "publish_status": "published", "publish_time": cong_khai}}}
+
+    def test_reel_hen_gio_ghi_ngay_gio_cong_khai(self):
+        r = self.fb(self.reel("H1", "2026-10-12T03:00:00+0000", "2026-10-13T17:30:00+0000"))
+        self.assertEqual((r["H1"]["ngay"], r["H1"]["gio_dang"]), ("2026-10-14", "2026-10-13T17:30:00Z"))      # 00:30 VN ngay 14
+        self.assertIn("Facebook: 1 bai, 0 loi bai", self.log)
+
+    def test_cua_so_tinh_theo_gio_cong_khai(self):
+        r = self.fb(self.reel("TRONG", CU, MOI), self.reel("DUNG_BIEN", CU, "2026-10-10T17:00:00+0000"),      # tai len truoc cua so: van do
+                    self.reel("NGOAI", CU, "2026-10-10T16:59:59+0000"))
+        self.assertEqual({k: v["gio_dang"] for k, v in r.items()}, {"TRONG": "2026-10-14T00:30:00Z", "DUNG_BIEN": "2026-10-10T17:00:00Z"})
+
+    def test_thieu_hoac_sai_kieu_status_thi_lui_ve_created_time(self):
+        def v(vid, gio, **kw):
+            return {"id": vid, "created_time": gio, "length": 30, "published": True, **kw}
+        pha = "publishing_phase"
+        for st in ({}, *({"status": x} for x in (None, "ready", 5, [], {}, {pha: None}, {pha: "complete"}, {pha: []}, {pha: {}}, {pha: {"publish_time": None}},
+                                                 {pha: {"publish_time": 1760400000}}, {pha: {"publish_time": "khong phai gio"}}))):
+            r = self.fb(v("S1", MOI, **st), v("SCU", CU, **st))
+            self.assertEqual({k: x["gio_dang"] for k, x in r.items()}, {"S1": "2026-10-14T00:30:00Z"}, st)
+            self.assertIn("Facebook: 1 bai, 0 loi bai", self.log, st)
 
 
 class NhoLe(unittest.TestCase):
