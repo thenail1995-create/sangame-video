@@ -301,7 +301,9 @@ def _gio_fb(v):
 
 
 def _fb_bai(ctx, kq, v, pt):
-    gio = _gio_fb(v)
+    # Bai do may dang (dang/fb.py) mo phien tai len truoc roi moi cong khai: Facebook tra publish_time = gio mo phien, som 3-168 phut -> tin so dang
+    r = ctx.tra.get(("fb", str(v.get("id")))) or {}
+    gio = tg(r.get("gio_cong_khai")) or _gio_fb(v)
     if v.get("published") is False or (gio is not None and not ctx.bat_dau <= gio <= ctx.bay_gio):     # sau bay gio = con hen gio
         return
     vid = str(v.get("id") or "")

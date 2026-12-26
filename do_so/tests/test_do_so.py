@@ -715,14 +715,14 @@ class NoiLaiTikTok(Chung):
 class GioCongKhaiFacebook(Chung):
     """26/12: created_time la gio TAI LEN; gio cong khai o status.publishing_phase.publish_time."""
 
-    def fb(self, *video):
+    def fb(self, *video, so=()):
         """Mot luot do, /videos tra dung cac video nay (`status` chi co khi `fields` xin, nhu Graph that) -> {id_bai: dong Facebook}."""
         def videos(mt, url, kw):
             xin = kw["params"]["fields"].split(",")
             return P(body={"data": [{k: x for k, x in v.items() if k != "status" or "status" in xin} for v in video]})
         m = mang_day_du()
         m.luat[:0] = [["GET", "/PAGE1/videos", videos], ["GET", "/video_insights", P(body={"data": chi_so(fb_reels_total_plays=10)})]]
-        _, cong = self.chay(m)
+        _, cong = self.chay(m, CongDo(list(so)))
         return {b["id_bai"]: b for b in cong.bai_da_ghi() if b["nen_tang"] == "Facebook"}
 
     def reel(self, vid, tai_len, cong_khai):
@@ -733,6 +733,13 @@ class GioCongKhaiFacebook(Chung):
         r = self.fb(self.reel("H1", "2026-10-12T03:00:00+0000", "2026-10-13T17:30:00+0000"))
         self.assertEqual((r["H1"]["ngay"], r["H1"]["gio_dang"]), ("2026-10-14", "2026-10-13T17:30:00Z"))      # 00:30 VN ngay 14
         self.assertIn("Facebook: 1 bai, 0 loi bai", self.log)
+
+    def test_bai_may_dang_lay_gio_trong_so_dang(self):
+        v = [self.reel(i, "2026-10-13T16:35:00+0000", "2026-10-13T16:35:00+0000") for i in ("M1", "M2", "M3")]     # Facebook tra gio mo phien tai len
+        r = self.fb(*v, so=[so_dang("fb", "M1", "top5", "2026-10-13T17:00:21.924261+00:00"), so_dang("fb", "M2", "top5", None),
+                            so_dang("ig", "M3", "top5", "2026-10-13T17:00:21+00:00")])                             # so khong co gio, so kenh khac: nhu cu
+        self.assertEqual({k: (x["ngay"], x["gio_dang"]) for k, x in r.items()}, {"M1": ("2026-10-14", "2026-10-13T17:00:21Z"),
+                         "M2": ("2026-10-13", "2026-10-13T16:35:00Z"), "M3": ("2026-10-13", "2026-10-13T16:35:00Z")})
 
     def test_cua_so_tinh_theo_gio_cong_khai(self):
         r = self.fb(self.reel("TRONG", CU, MOI), self.reel("DUNG_BIEN", CU, "2026-10-10T17:00:00+0000"),      # tai len truoc cua so: van do
